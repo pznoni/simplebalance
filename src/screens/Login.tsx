@@ -9,18 +9,29 @@ export function Login() {
   const [email, setEmail] = useState(import.meta.env.DEV ? (import.meta.env.VITE_DEV_EMAIL ?? '') : '');
   const [senha, setSenha] = useState(import.meta.env.DEV ? (import.meta.env.VITE_DEV_PASSWORD ?? '') : '');
   const [erro, setErro] = useState('');
+  const [aviso, setAviso] = useState('');
   const [busy, setBusy] = useState(false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setErro('');
+    setAviso('');
     setBusy(true);
-    const { error } =
-      mode === 'entrar'
-        ? await supabase.auth.signInWithPassword({ email, password: senha })
-        : await supabase.auth.signUp({ email, password: senha });
+    if (mode === 'entrar') {
+      const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
+      setBusy(false);
+      if (error) setErro(traduz(error.message));
+      return;
+    }
+    // O link do e-mail de confirmação volta para o endereço do app (no Pages, com /simplebalance/).
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password: senha,
+      options: { emailRedirectTo: window.location.origin + import.meta.env.BASE_URL },
+    });
     setBusy(false);
     if (error) setErro(traduz(error.message));
+    else if (!data.session) setAviso('Enviamos um link para o seu e-mail. Abra-o para confirmar a conta e depois entre.');
   };
 
   return (
@@ -44,6 +55,7 @@ export function Login() {
           />
         </label>
         {erro && <p className="error-text">{erro}</p>}
+        {aviso && <p className="muted">{aviso}</p>}
         <button type="submit" className="btn-primary" disabled={busy}>
           {busy ? 'Aguarde…' : mode === 'entrar' ? 'Entrar' : 'Criar conta'}
         </button>
