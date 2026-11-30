@@ -18,9 +18,11 @@ interface Props {
   toast: ShowToast;
   plannerCats?: PlannerCategoria[];
   onPlannerChanged?: () => Promise<void>;
+  financeiro?: boolean; // módulo Financeiro liberado (sem ele, some fechamento, renda e categorias)
+  admin?: boolean; // mostra o link do painel admin
 }
 
-export function Ajustes({ email, cats, fechamento = null, onFechamento = () => {}, onChanged, toast, plannerCats, onPlannerChanged }: Props) {
+export function Ajustes({ email, cats, fechamento = null, onFechamento = () => {}, onChanged, toast, plannerCats, onPlannerChanged, financeiro = true, admin = false }: Props) {
   const [savingFech, setSavingFech] = useState(false);
   const mudarFechamento = async (dia: number | null) => {
     setSavingFech(true);
@@ -101,8 +103,23 @@ export function Ajustes({ email, cats, fechamento = null, onFechamento = () => {
 
   return (
     <main className="page">
-      <BackHeader title="Ajustes" onBack={() => go('#/')} />
+      <BackHeader title="Ajustes" onBack={() => go(financeiro ? '#/' : '#/planner')} />
 
+      {admin && (
+        <section className="card list-card">
+          <ul className="rows">
+            <li>
+              <button type="button" className="row as-button" onClick={() => go('#/admin')}>
+                <span className="row-title">Admin</span>
+                <span className="muted small">Módulos por usuário</span>
+              </button>
+            </li>
+          </ul>
+        </section>
+      )}
+
+      {financeiro && (
+      <>
       <section className="card list-card">
         <ul className="rows">
           <li>
@@ -157,6 +174,8 @@ export function Ajustes({ email, cats, fechamento = null, onFechamento = () => {
         onChanged={onChanged}
         toast={toast}
       />
+      </>
+      )}
       {plannerCats && onPlannerChanged && (
         <CategoriasCard
           titulo="Categorias do Planner"

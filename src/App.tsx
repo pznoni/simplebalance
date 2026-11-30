@@ -18,6 +18,8 @@ import { Ajustes } from './screens/Ajustes';
 import { Estatisticas } from './screens/Estatisticas';
 import { Categoria as CategoriaTela } from './screens/Categoria';
 import { Planner } from './screens/Planner';
+import { Admin } from './screens/Admin';
+import { carregarModulos, destinoPermitido, liberados, ModulosContext, useModulos, type Modulo, type Modulos } from './lib/modulos';
 import { TarefaSheet, type TarefaSheetState } from './components/TarefaSheet';
 import { Ilha } from './components/Ilha';
 import { go } from './lib/nav';
@@ -30,6 +32,7 @@ type Route =
   | { name: 'lista'; tipo: Tipo }
   | { name: 'ajustes' }
   | { name: 'planner' }
+  | { name: 'admin' }
   | { name: 'estatisticas'; sel?: string }
   | { name: 'categoria'; id: string; ym: string; from: 'inicio' | 'estatisticas' };
 
@@ -40,6 +43,7 @@ function parseHash(): Route {
   if (h === 'fixo' || h === 'variavel') return { name: 'lista', tipo: h };
   if (h === 'ajustes') return { name: 'ajustes' };
   if (h === 'planner') return { name: 'planner' };
+  if (h === 'admin') return { name: 'admin' };
   const [p0, p1, p2, p3] = h.split('/');
   if (p0 === 'estatisticas') return { name: 'estatisticas', sel: p1 && YM.test(p1) ? p1 : undefined };
   if (p0 === 'categoria' && p1 && /^[\w-]{1,64}$/.test(p1) && p2 && YM.test(p2)) {
@@ -93,14 +97,68 @@ function Root() {
   return (
     <PrivacyProvider key={session.user.id}>
       <VisaoProvider>
-        <Shell email={session.user.email ?? ''} />
+        <ModulosGate key={session.user.id} email={session.user.email ?? ''} />
       </VisaoProvider>
     </PrivacyProvider>
   );
 }
 
+/** Carrega os módulos liberados para a conta antes de abrir o app. */
+function ModulosGate({ email }: { email: string }) {
+  const [mods, setMods] = useState<Modulos | null>(null);
+  const [falhou, setFalhou] = useState(false);
+  useEffect(() => {
+    carregarModulos()
+      .then(setMods)
+      .catch(() => setFalhou(true));
+  }, []);
+  if (falhou) {
+    return (
+      <main className="center-screen">
+        <div>
+          <p className="muted">Não foi possível carregar sua conta.</p>
+          <button type="button" className="link" onClick={() => location.reload()}>
+            Tentar de novo
+          </button>
+        </div>
+      </main>
+    );
+  }
+  if (!mods) return <main className="center-screen" />;
+  if (liberados(mods).length === 0) {
+    return (
+      <main className="center-screen">
+        <div>
+          <p className="muted">Nenhum módulo liberado para esta conta.</p>
+          <button type="button" className="link" onClick={() => void supabase.auth.signOut()}>
+            Sair
+          </button>
+        </div>
+      </main>
+    );
+  }
+  return (
+    <ModulosContext.Provider value={mods}>
+      <Shell email={email} />
+    </ModulosContext.Provider>
+  );
+}
+
+/** Módulo a que cada rota pertence (null = vale para todos). */
+const moduloDaRota = (r: Route): Modulo | null =>
+  r.name === 'planner' ? 'planner' : r.name === 'ajustes' || r.name === 'admin' ? null : 'financeiro';
+
 function Shell({ email }: { email: string }) {
   const [route, setRoute] = useState<Route>(parseHash);
+  const mods = useModulos();
+  // Rota de módulo bloqueado (ou admin sem ser admin) vai para um módulo liberado.
+  useEffect(() => {
+    const m = moduloDaRota(route);
+    if (route.name === 'admin' && !mods.admin) go('#/');
+    if (!m) return;
+    const destino = destinoPermitido(m, mods);
+    if (destino && destino !== m) go(destino === 'planner' ? '#/planner' : '#/');
+  }, [route, mods]);
   // Dia de fechamento: começa pelo último valor deste aparelho e depois confirma no Supabase.
   const [fech, setFech] = useState<number | null>(() => {
     const dia = fechamentoEmCache();
@@ -276,8 +334,20 @@ function Shell({ email }: { email: string }) {
         />
       )}
       {route.name === 'ajustes' && (
-        <Ajustes email={email} cats={cats} fechamento={fech} onFechamento={aplicarFechamento} onChanged={reload} toast={toast.show} plannerCats={pcats} onPlannerChanged={reloadPlanner} />
+        <Ajustes
+          email={email}
+          cats={cats}
+          fechamento={fech}
+          onFechamento={aplicarFechamento}
+          onChanged={reload}
+          toast={toast.show}
+          plannerCats={mods.planner ? pcats : undefined}
+          onPlannerChanged={reloadPlanner}
+          financeiro={mods.financeiro}
+          admin={mods.admin}
+        />
       )}
+      {route.name === 'admin' && mods.admin && <Admin toast={toast.show} />}
 
       <LancamentoSheet
         state={sheet}
@@ -311,6 +381,7 @@ function Shell({ email }: { email: string }) {
       {comIlha ? (
         <Ilha
           aba={route.name === 'planner' ? 'planner' : 'financeiro'}
+          abas={liberados(mods)}
           previaFinanceiro={previaFinanceiro}
           previaPlanner={nHoje ? `${nHoje} hoje` : 'Nada hoje'}
           onAba={(a) => go(a === 'planner' ? '#/planner' : '#/')}

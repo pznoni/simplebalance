@@ -23,7 +23,35 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "categorias": {
+            "acesso_modulos": {
+                  Row: {
+                    "liberado": boolean,"modulo": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "liberado": boolean,"modulo": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "liberado"?: boolean,"modulo"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"admins": {
+                  Row: {
+                    "created_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"categorias": {
                   Row: {
                     "created_at": string,"id": string,"nome": string,"ordem": number,"user_id": string
                   }
@@ -111,7 +139,26 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            [_ in never]: never
+            "admin_definir_modulo":
+{ Args: { "alvo": string,"m": string,"valor": boolean }; Returns: undefined
+                           },
+"admin_listar_usuarios":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "admin": boolean,"email": string,"financeiro": boolean,"planner": boolean,"user_id": string
+            }[]
+                           },
+"meus_modulos":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"modulo_padrao":
+{ Args: { "m": string }; Returns: boolean
+                           },
+"sou_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"tem_modulo":
+{ Args: { "m": string }; Returns: boolean
+                           }
           }
           Enums: {
             [_ in never]: never

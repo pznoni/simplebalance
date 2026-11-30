@@ -539,3 +539,11 @@ body.has-sheet .ilha.is-msg { opacity: 1; pointer-events: auto; bottom: auto; to
 @media (prefers-reduced-motion: reduce) {
   .ilha, .ilha-pill, .ilha-segs, .ilha-mais, .ilha-msg { transition: none; }
 }
+
+/* ---------- Admin ---------- */
+.ilha-segs.is-unica { grid-template-columns: 1fr; }
+.ilha-segs.is-unica .ilha-pill { width: 100%; transform: none; }
+.admin-email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.admin-row { justify-content: space-between; cursor: default; }
+.admin-row:active { background: none; }
+.admin-row .switch:disabled { opacity: 0.5; cursor: default; }

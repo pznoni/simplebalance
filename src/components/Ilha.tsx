@@ -4,6 +4,7 @@ export type Aba = 'financeiro' | 'planner';
 
 interface Props {
   aba: Aba;
+  abas?: Aba[]; // módulos liberados para a conta (padrão: todos)
   previaFinanceiro: string; // ex.: "Sobra R$ 1.240,00"
   previaPlanner: string; // ex.: "3 hoje"
   onAba: (a: Aba) => void;
@@ -13,19 +14,19 @@ interface Props {
 }
 
 /** Ilha flutuante embaixo: troca entre Financeiro e Planner, botão + e avisos. */
-export function Ilha({ aba, previaFinanceiro, previaPlanner, onAba, onNovo, msg, hide }: Props) {
+export function Ilha({ aba, abas = ['financeiro', 'planner'], previaFinanceiro, previaPlanner, onAba, onNovo, msg, hide }: Props) {
   return (
     <nav className={`ilha ${msg ? 'is-msg' : ''} ${msg?.kind === 'error' ? 'is-error' : ''}`} aria-label="Navegação">
-      <div className="ilha-segs" data-aba={aba}>
+      <div className={`ilha-segs ${abas.length < 2 ? 'is-unica' : ''}`} data-aba={aba}>
         <span className="ilha-pill" aria-hidden="true" />
-        <button type="button" className={`ilha-seg ${aba === 'financeiro' ? 'is-on' : ''}`} aria-current={aba === 'financeiro' ? 'page' : undefined} onClick={() => onAba('financeiro')}>
+        {abas.includes('financeiro') && <button type="button" className={`ilha-seg ${aba === 'financeiro' ? 'is-on' : ''}`} aria-current={aba === 'financeiro' ? 'page' : undefined} onClick={() => onAba('financeiro')}>
           <span className="ilha-nome">Financeiro</span>
           <small className="ilha-previa">{previaFinanceiro}</small>
-        </button>
-        <button type="button" className={`ilha-seg ${aba === 'planner' ? 'is-on' : ''}`} aria-current={aba === 'planner' ? 'page' : undefined} onClick={() => onAba('planner')}>
+        </button>}
+        {abas.includes('planner') && <button type="button" className={`ilha-seg ${aba === 'planner' ? 'is-on' : ''}`} aria-current={aba === 'planner' ? 'page' : undefined} onClick={() => onAba('planner')}>
           <span className="ilha-nome">Planner</span>
           <small className="ilha-previa">{previaPlanner}</small>
-        </button>
+        </button>}
       </div>
       <button type="button" className="ilha-mais" aria-label={aba === 'planner' ? 'Nova tarefa' : 'Novo lançamento'} onClick={onNovo}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
