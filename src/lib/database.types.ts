@@ -57,6 +57,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"planner_categorias": {
+                  Row: {
+                    "created_at": string,"id": string,"nome": string,"ordem": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"nome": string,"ordem"?: number,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"nome"?: string,"ordem"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"preferencias": {
                   Row: {
                     "dia_fechamento": number | null,"renda_mensal": number | null,"updated_at": string,"user_id": string
@@ -70,6 +84,26 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"tarefas": {
+                  Row: {
+                    "categoria_id": string | null,"concluida": boolean,"concluida_em": string | null,"created_at": string,"data": string | null,"descricao": string,"fotos": (string)[],"id": string,"prioridade": string,"titulo": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "categoria_id"?: string | null,"concluida"?: boolean,"concluida_em"?: string | null,"created_at"?: string,"data"?: string | null,"descricao"?: string,"fotos"?: (string)[],"id"?: string,"prioridade"?: string,"titulo": string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "categoria_id"?: string | null,"concluida"?: boolean,"concluida_em"?: string | null,"created_at"?: string,"data"?: string | null,"descricao"?: string,"fotos"?: (string)[],"id"?: string,"prioridade"?: string,"titulo"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tarefas_categoria_id_fkey"
+      columns: ["categoria_id"]
+isOneToOne: false
+      referencedRelation: "planner_categorias"
+      referencedColumns: ["id"]
+    }
                   ]
                 }
           }
