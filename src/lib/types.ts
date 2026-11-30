@@ -30,3 +30,29 @@ export function statusLabel(l: Pick<Lancamento, 'pagamento' | 'resolvido'>): str
 
 export const PAGAMENTO_LABEL: Record<Pagamento, string> = { credito: 'Crédito', debito: 'Débito' };
 export const TIPO_LABEL: Record<Tipo, string> = { fixo: 'Fixo', variavel: 'Variável' };
+
+// ---------- Planner ----------
+export type Prioridade = 'alta' | 'media' | 'baixa';
+
+export interface PlannerCategoria {
+  id: string;
+  nome: string;
+  ordem: number;
+}
+
+export interface Tarefa {
+  id: string;
+  titulo: string;
+  descricao: string;
+  prioridade: Prioridade;
+  categoria_id: string | null;
+  data: string | null; // AAAA-MM-DD; null = sem data
+  concluida: boolean;
+  concluida_em: string | null;
+  fotos: string[]; // caminhos no bucket planner-fotos
+  created_at: string;
+}
+
+export type NovaTarefa = Pick<Tarefa, 'titulo' | 'descricao' | 'prioridade' | 'categoria_id' | 'data' | 'concluida' | 'fotos'>;
+
+export const PRIORIDADE_LABEL: Record<Prioridade, string> = { alta: 'Alta', media: 'Média', baixa: 'Baixa' };

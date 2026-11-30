@@ -5,7 +5,7 @@ import { todayISO } from '../lib/dates';
 import { salvarFechamento, salvarRenda, useRenda } from '../lib/prefs';
 import { formatBRL, parseMoney } from '../lib/money';
 import { go } from '../lib/nav';
-import type { Categoria } from '../lib/types';
+import type { Categoria, PlannerCategoria } from '../lib/types';
 import { BackHeader } from '../components/ui';
 import type { ShowToast } from '../components/Toast';
 
@@ -16,9 +16,11 @@ interface Props {
   onFechamento?: (dia: number | null) => void;
   onChanged: () => Promise<void>;
   toast: ShowToast;
+  plannerCats?: PlannerCategoria[];
+  onPlannerChanged?: () => Promise<void>;
 }
 
-export function Ajustes({ email, cats, fechamento = null, onFechamento = () => {}, onChanged, toast }: Props) {
+export function Ajustes({ email, cats, fechamento = null, onFechamento = () => {}, onChanged, toast, plannerCats, onPlannerChanged }: Props) {
   const [savingFech, setSavingFech] = useState(false);
   const mudarFechamento = async (dia: number | null) => {
     setSavingFech(true);
@@ -48,19 +50,6 @@ export function Ajustes({ email, cats, fechamento = null, onFechamento = () => {
     try {
       await salvarRenda(valor);
       toast(valor === null ? 'Renda removida.' : 'Renda salva.');
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    }
-  };
-  const [nova, setNova] = useState('');
-  const [editing, setEditing] = useState<{ id: string; nome: string } | null>(null);
-  const [confirmId, setConfirmId] = useState<string | null>(null);
-
-  const run = async (fn: () => Promise<unknown>, ok?: string) => {
-    try {
-      await fn();
-      await onChanged();
-      if (ok) toast(ok);
     } catch (err) {
       toast((err as Error).message, 'error');
     }
@@ -158,68 +147,28 @@ export function Ajustes({ email, cats, fechamento = null, onFechamento = () => {
         A renda mensal é usada para mostrar quanto sobra no Início.
       </p>
 
-      <section className="card list-card">
-        <header className="list-head">
-          <span>Categorias</span>
-        </header>
-        <ul className="rows">
-          {cats.map((c) => (
-            <li key={c.id}>
-              {editing?.id === c.id ? (
-                <form
-                  className="row row-edit"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const nome = editing.nome.trim();
-                    setEditing(null);
-                    if (nome && nome !== c.nome) void run(() => api.renomearCategoria(c.id, nome));
-                  }}
-                >
-                  <input autoFocus value={editing.nome} maxLength={40} onChange={(e) => setEditing({ id: c.id, nome: e.target.value })} />
-                  <button type="submit" className="link">
-                    OK
-                  </button>
-                </form>
-              ) : (
-                <div className="row">
-                  <button type="button" className="row-main as-button" onClick={() => setEditing({ id: c.id, nome: c.nome })}>
-                    <span className="row-title">{c.nome}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`link ${confirmId === c.id ? 'is-danger' : 'muted'}`}
-                    onClick={() => {
-                      if (confirmId !== c.id) return setConfirmId(c.id);
-                      setConfirmId(null);
-                      void run(() => api.excluirCategoria(c.id), `"${c.nome}" excluída.`);
-                    }}
-                  >
-                    {confirmId === c.id ? 'Excluir?' : 'Remover'}
-                  </button>
-                </div>
-              )}
-            </li>
-          ))}
-          <li>
-            <form
-              className="row row-edit"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const nome = nova.trim();
-                if (!nome) return;
-                setNova('');
-                void run(() => api.criarCategoria(nome, (cats.at(-1)?.ordem ?? 0) + 1));
-              }}
-            >
-              <input value={nova} maxLength={40} placeholder="Nova categoria" onChange={(e) => setNova(e.target.value)} />
-              <button type="submit" className="link" disabled={!nova.trim()}>
-                Adicionar
-              </button>
-            </form>
-          </li>
-        </ul>
-      </section>
-      <p className="muted small pad-x">Toque no nome para renomear. Lançamentos de uma categoria removida ficam "Sem categoria".</p>
+      <CategoriasCard
+        titulo="Categorias"
+        cats={cats}
+        nota='Toque no nome para renomear. Lançamentos de uma categoria removida ficam "Sem categoria".'
+        criar={api.criarCategoria}
+        renomear={api.renomearCategoria}
+        excluir={api.excluirCategoria}
+        onChanged={onChanged}
+        toast={toast}
+      />
+      {plannerCats && onPlannerChanged && (
+        <CategoriasCard
+          titulo="Categorias do Planner"
+          cats={plannerCats}
+          nota='Tarefas de uma categoria removida ficam sem categoria.'
+          criar={api.criarPlannerCategoria}
+          renomear={api.renomearPlannerCategoria}
+          excluir={api.excluirPlannerCategoria}
+          onChanged={onPlannerChanged}
+          toast={toast}
+        />
+      )}
 
       <section className="card list-card">
         <ul className="rows">
@@ -244,5 +193,107 @@ export function Ajustes({ email, cats, fechamento = null, onFechamento = () => {
         </ul>
       </section>
     </main>
+  );
+}
+
+/** Lista editável de categorias (financeiro ou Planner): renomear, remover e adicionar. */
+function CategoriasCard({
+  titulo,
+  cats,
+  nota,
+  criar,
+  renomear,
+  excluir,
+  onChanged,
+  toast,
+}: {
+  titulo: string;
+  cats: { id: string; nome: string; ordem: number }[];
+  nota: string;
+  criar: (nome: string, ordem: number) => Promise<unknown>;
+  renomear: (id: string, nome: string) => Promise<void>;
+  excluir: (id: string) => Promise<void>;
+  onChanged: () => Promise<void>;
+  toast: ShowToast;
+}) {
+  const [nova, setNova] = useState('');
+  const [editing, setEditing] = useState<{ id: string; nome: string } | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+
+  const run = async (fn: () => Promise<unknown>, ok?: string) => {
+    try {
+      await fn();
+      await onChanged();
+      if (ok) toast(ok);
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    }
+  };
+
+  return (
+    <>
+      <section className="card list-card">
+        <header className="list-head">
+          <span>{titulo}</span>
+        </header>
+        <ul className="rows">
+          {cats.map((c) => (
+            <li key={c.id}>
+              {editing?.id === c.id ? (
+                <form
+                  className="row row-edit"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const nome = editing.nome.trim();
+                    setEditing(null);
+                    if (nome && nome !== c.nome) void run(() => renomear(c.id, nome));
+                  }}
+                >
+                  <input autoFocus value={editing.nome} maxLength={40} onChange={(e) => setEditing({ id: c.id, nome: e.target.value })} />
+                  <button type="submit" className="link">
+                    OK
+                  </button>
+                </form>
+              ) : (
+                <div className="row">
+                  <button type="button" className="row-main as-button" onClick={() => setEditing({ id: c.id, nome: c.nome })}>
+                    <span className="row-title">{c.nome}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`link ${confirmId === c.id ? 'is-danger' : 'muted'}`}
+                    onClick={() => {
+                      if (confirmId !== c.id) return setConfirmId(c.id);
+                      setConfirmId(null);
+                      void run(() => excluir(c.id), `"${c.nome}" excluída.`);
+                    }}
+                  >
+                    {confirmId === c.id ? 'Excluir?' : 'Remover'}
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
+          <li>
+            <form
+              className="row row-edit"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const nome = nova.trim();
+                if (!nome) return;
+                setNova('');
+                void run(() => criar(nome, (cats.at(-1)?.ordem ?? 0) + 1));
+              }}
+            >
+              <input value={nova} maxLength={40} placeholder="Nova categoria" onChange={(e) => setNova(e.target.value)} />
+              <button type="submit" className="link" disabled={!nova.trim()}>
+                Adicionar
+              </button>
+            </form>
+          </li>
+        </ul>
+      </section>
+      <p className="muted small pad-x">{nota}</p>
+    </>
   );
 }

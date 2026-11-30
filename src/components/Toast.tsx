@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 
 type Kind = 'info' | 'error';
-interface ToastMsg {
+export interface ToastMsg {
   id: number;
   text: string;
   kind: Kind;

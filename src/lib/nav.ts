@@ -1,4 +1,4 @@
-/** Navegação por hash: "#/" (início), "#/fixo", "#/variavel", "#/ajustes", "#/estatisticas[/AAAA-MM]", "#/categoria/<id|sem>/AAAA-MM[/estatisticas]". */
+/** Navegação por hash: "#/" (início), "#/planner", "#/fixo", "#/variavel", "#/ajustes", "#/estatisticas[/AAAA-MM]", "#/categoria/<id|sem>/AAAA-MM[/estatisticas]". */
 export const go = (hash: string) => {
   location.hash = hash;
 };

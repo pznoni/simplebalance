@@ -478,3 +478,64 @@ body.has-sheet .toast { bottom: auto; top: calc(var(--safe-top) + 12px); }
 /* Botão Previsto/Real e quadros com um valor só */
 .visao-toggle span { font-size: 13px; font-weight: 700; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
 .prev-real.is-single { grid-template-columns: 1fr; }
+
+/* ---------- Ilha (navegação embaixo: Financeiro / Planner) ---------- */
+body.has-ilha .page { padding-bottom: calc(var(--safe-bottom) + 108px); }
+.ilha {
+  position: fixed; z-index: 60; left: 50%;
+  bottom: calc(var(--safe-bottom) + 14px);
+  transform: translateX(-50%);
+  width: min(360px, calc(100vw - 24px));
+  height: 60px; padding: 5px;
+  display: flex; align-items: center; gap: 5px;
+  border-radius: 30px;
+  background: #0b0b0c; color: #f5f5f7;
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.5), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+  transition: transform 0.5s var(--spring-ui), opacity 0.25s, background 0.25s;
+}
+body.has-sheet .ilha { opacity: 0; pointer-events: none; transform: translate(-50%, 24px); }
+/* Com folha aberta, um aviso ainda aparece: a ilha sobe para o topo, como o aviso das outras telas. */
+body.has-sheet .ilha.is-msg { opacity: 1; pointer-events: auto; bottom: auto; top: calc(var(--safe-top) + 12px); transform: translateX(-50%); z-index: 80; }
+.ilha.is-msg { transform: translateX(-50%) scale(1.03); }
+.ilha.is-error { background: var(--alert); }
+.ilha-segs { position: relative; flex: 1; min-width: 0; height: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+.ilha-pill {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 50%;
+  border-radius: 25px; background: #2c2c2e;
+  transition: transform 0.5s var(--spring-ui);
+}
+.ilha-segs[data-aba="planner"] .ilha-pill { transform: translateX(100%); }
+.ilha-seg {
+  position: relative; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border-radius: 25px; color: #8e8e93; line-height: 1.15;
+  transition: color 0.2s;
+}
+.ilha-seg.is-on { color: #fff; }
+.ilha-nome { font-size: 15px; font-weight: 600; }
+.ilha-previa { font-size: 12px; color: #8e8e93; letter-spacing: 0; font-variant-numeric: tabular-nums; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px; }
+.ilha-mais {
+  flex: none; width: 50px; height: 50px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: #f5f5f7; color: #0b0b0c;
+  transition: transform 0.35s var(--spring-ui);
+}
+.ilha-mais:active { transform: scale(0.9); }
+.ilha-mais svg { width: 22px; height: 22px; }
+.ilha-segs, .ilha-mais { transition: opacity 0.2s; }
+.ilha.is-msg .ilha-segs, .ilha.is-msg .ilha-mais { opacity: 0; pointer-events: none; }
+.ilha-msg {
+  position: absolute; inset: 5px 5px 5px 20px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  font-size: 15px; opacity: 0; pointer-events: none;
+  transition: opacity 0.2s;
+}
+.ilha.is-msg .ilha-msg { opacity: 1; pointer-events: auto; transition-delay: 0.08s; }
+.ilha-msg-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ilha-msg button {
+  flex: none; height: 100%; padding: 0 18px; border-radius: 25px;
+  background: rgba(255, 255, 255, 0.14); color: #fff; font-weight: 600; font-size: 15px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ilha, .ilha-pill, .ilha-segs, .ilha-mais, .ilha-msg { transition: none; }
+}

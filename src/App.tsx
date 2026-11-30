@@ -6,13 +6,21 @@ import { currentMonth, getFechamento, setFechamento } from './lib/dates';
 import { fechamentoEmCache, lerFechamento } from './lib/prefs';
 import { PrivacyProvider } from './lib/privacy';
 import { VisaoProvider } from './lib/visao';
-import type { Categoria, Lancamento, Tipo } from './lib/types';
+import type { Categoria, Lancamento, PlannerCategoria, Tarefa, Tipo } from './lib/types';
+import { resumo } from './lib/calc';
+import { contarHoje } from './lib/planner';
+import { useRenda } from './lib/prefs';
+import { usePrivacy } from './lib/privacy';
 import { Login } from './screens/Login';
 import { Inicio } from './screens/Inicio';
 import { Lista } from './screens/Lista';
 import { Ajustes } from './screens/Ajustes';
 import { Estatisticas } from './screens/Estatisticas';
 import { Categoria as CategoriaTela } from './screens/Categoria';
+import { Planner } from './screens/Planner';
+import { TarefaSheet, type TarefaSheetState } from './components/TarefaSheet';
+import { Ilha } from './components/Ilha';
+import { go } from './lib/nav';
 import { LancamentoSheet, type SheetState } from './components/LancamentoSheet';
 import { Toast, useToast } from './components/Toast';
 import { UpdatePrompt } from './components/UpdatePrompt';
@@ -21,6 +29,7 @@ type Route =
   | { name: 'inicio' }
   | { name: 'lista'; tipo: Tipo }
   | { name: 'ajustes' }
+  | { name: 'planner' }
   | { name: 'estatisticas'; sel?: string }
   | { name: 'categoria'; id: string; ym: string; from: 'inicio' | 'estatisticas' };
 
@@ -30,6 +39,7 @@ function parseHash(): Route {
   const h = location.hash.replace(/^#\/?/, '');
   if (h === 'fixo' || h === 'variavel') return { name: 'lista', tipo: h };
   if (h === 'ajustes') return { name: 'ajustes' };
+  if (h === 'planner') return { name: 'planner' };
   const [p0, p1, p2, p3] = h.split('/');
   if (p0 === 'estatisticas') return { name: 'estatisticas', sel: p1 && YM.test(p1) ? p1 : undefined };
   if (p0 === 'categoria' && p1 && /^[\w-]{1,64}$/.test(p1) && p2 && YM.test(p2)) {
@@ -103,6 +113,13 @@ function Shell({ email }: { email: string }) {
   const [sheet, setSheet] = useState<SheetState>(null);
   const [version, setVersion] = useState(0); // avisa telas com busca própria que algo foi salvo
   const toast = useToast();
+  // Planner
+  const [tarefas, setTarefas] = useState<Tarefa[] | null>(null);
+  const [pcats, setPcats] = useState<PlannerCategoria[]>([]);
+  const [tarefaSheet, setTarefaSheet] = useState<TarefaSheetState>(null);
+  const [filtro, setFiltro] = useState<string | null>(null);
+  const renda = useRenda();
+  const { money } = usePrivacy();
 
   useEffect(() => {
     const onHash = () => {
@@ -174,7 +191,46 @@ function Shell({ email }: { email: string }) {
     }
   };
 
+  const reloadPlanner = useCallback(async () => {
+    try {
+      const [t, c] = await Promise.all([api.listarTarefas(), api.listarPlannerCategorias()]);
+      setTarefas(t);
+      setPcats(c);
+    } catch (err) {
+      toast.show((err as Error).message, 'error');
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    void reloadPlanner();
+    const onVis = () => document.visibilityState === 'visible' && void reloadPlanner();
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [reloadPlanner]);
+
+  const trocarTarefa = (t: Tarefa) => setTarefas((list) => list?.map((x) => (x.id === t.id ? t : x)) ?? null);
+
+  /** Conclui/reabre na hora (otimista), com "Desfazer" na ilha. */
+  const toggleTarefa = async (t: Tarefa, avisar = true) => {
+    const next = !t.concluida;
+    trocarTarefa({ ...t, concluida: next, concluida_em: next ? new Date().toISOString() : null });
+    try {
+      trocarTarefa(await api.concluirTarefa(t.id, next));
+      if (avisar && next) toast.show(`Concluída · ${t.titulo}`, 'info', { label: 'Desfazer', onClick: () => void toggleTarefa({ ...t, concluida: true }, false) });
+    } catch (err) {
+      trocarTarefa(t);
+      toast.show((err as Error).message, 'error');
+    }
+  };
+
   const list = lancs ?? [];
+  const comIlha = route.name === 'inicio' || route.name === 'planner';
+  useEffect(() => {
+    document.body.classList.toggle('has-ilha', comIlha);
+    return () => document.body.classList.remove('has-ilha');
+  }, [comIlha]);
+  const previaFinanceiro = renda != null ? `Sobra ${money(renda - resumo(list).previsao)}` : 'Resumo do mês';
+  const nHoje = contarHoje(tarefas ?? []);
 
   return (
     <>
@@ -208,8 +264,19 @@ function Shell({ email }: { email: string }) {
           toast={toast.show}
         />
       )}
+      {route.name === 'planner' && (
+        <Planner
+          tarefas={tarefas ?? []}
+          cats={pcats}
+          loading={!tarefas}
+          filtro={filtro}
+          setFiltro={setFiltro}
+          onToggle={(t) => void toggleTarefa(t)}
+          onOpen={(t) => setTarefaSheet({ editing: t })}
+        />
+      )}
       {route.name === 'ajustes' && (
-        <Ajustes email={email} cats={cats} fechamento={fech} onFechamento={aplicarFechamento} onChanged={reload} toast={toast.show} />
+        <Ajustes email={email} cats={cats} fechamento={fech} onFechamento={aplicarFechamento} onChanged={reload} toast={toast.show} plannerCats={pcats} onPlannerChanged={reloadPlanner} />
       )}
 
       <LancamentoSheet
@@ -225,7 +292,34 @@ function Shell({ email }: { email: string }) {
         onCatsChanged={setCats}
         toast={toast.show}
       />
-      <Toast {...toast.props} />
+      <TarefaSheet
+        state={tarefaSheet}
+        cats={pcats}
+        onClose={() => setTarefaSheet(null)}
+        onSaved={(t) => {
+          setTarefaSheet(null);
+          setTarefas((list) => (list?.some((x) => x.id === t.id) ? list.map((x) => (x.id === t.id ? t : x)) : [...(list ?? []), t]));
+        }}
+        onDeleted={(t) => {
+          setTarefaSheet(null);
+          setTarefas((list) => list?.filter((x) => x.id !== t.id) ?? null);
+          toast.show('Tarefa excluída.');
+        }}
+        onCatsChanged={setPcats}
+        toast={toast.show}
+      />
+      {comIlha ? (
+        <Ilha
+          aba={route.name === 'planner' ? 'planner' : 'financeiro'}
+          previaFinanceiro={previaFinanceiro}
+          previaPlanner={nHoje ? `${nHoje} hoje` : 'Nada hoje'}
+          onAba={(a) => go(a === 'planner' ? '#/planner' : '#/')}
+          onNovo={() => (route.name === 'planner' ? setTarefaSheet({ categoriaId: filtro }) : setSheet({ tipo: 'variavel' }))}
+          {...toast.props}
+        />
+      ) : (
+        <Toast {...toast.props} />
+      )}
     </>
   );
 }
